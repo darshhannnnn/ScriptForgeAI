@@ -5,8 +5,9 @@ import * as THREE from "three";
 
 const MESH_BIN_URL = "/models/scriptforge-hero-mesh.bin?v=2";
 
-// Ported verbatim from scriptforge-hero (3).html
-const FL = `float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+// Ported verbatim from scriptforge-hero-chapters-preview.html
+const FL = `uniform float mood;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
 float fb(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*nz(p);p*=2.03;a*=.5;}return v;}
 vec4 flame(vec2 p){
@@ -29,6 +30,9 @@ vec3 mid=mix(vec3(.45,.16,.95),vec3(1.,.08,.62),smoothstep(.35,.65,a1));
 mid=mix(mid,vec3(1.,.5,.36),smoothstep(.62,.85,a2)*.75);
 fl=mix(fl,mid,smoothstep(.025,.065,f+(a1-.5)*.05));
 fl=mix(fl,vec3(1.,.97,.98),smoothstep(.075,.15,f+(a1-.5)*.13+(a2-.5)*.05));
+vec3 am=mix(vec3(.65,.06,.02),vec3(1.,.45,.01),smoothstep(0.,.05,f));
+am=mix(am,vec3(1.,.96,.88),smoothstep(.07,.15,f+(a1-.5)*.13));
+fl=mix(fl,am,mood);
 col=mix(col,fl,smoothstep(-.012,.016,f)*keep);
 return vec4(col,f);}
 `;
@@ -40,6 +44,7 @@ export default function ScrollHeadHero({
   copyRef,
   logoRef,
   storyRefs,
+  chapterRefs,
   onFatalError,
 }) {
   const hostRef = useRef(null);
@@ -65,6 +70,7 @@ export default function ScrollHeadHero({
     let skinMat = null;
 
     const U = {
+      mood: { value: 0 },
       turn: { value: 0 },
       t: { value: 0 },
       res: { value: new THREE.Vector2() },
@@ -181,6 +187,7 @@ col=mix(col,vec3(.03,.07,.7),smoothstep(-.75,-.28,d));
 col=mix(col,vec3(0.,.62,1.),smoothstep(-.34,.08,d));
 col=mix(col,hair,smoothstep(-.08,.46,d));
 col=mix(col,fl.rgb,smoothstep(.34,.9,O.y+(k-.5)*.28)*(1.-smoothstep(.6,.95,turn)));
+col=mix(col,vec3(col.b,col.b*.34+col.g*.15,col.r*.25),mood*smoothstep(.1,.6,col.b));
 vec3 flat_=mix(vec3(.012,.006,.05),vec3(.08,.16,.9),smoothstep(-.035,.1,p.y));
 flat_=mix(flat_,hair,smoothstep(.07,.15,p.y));
 col=mix(col,flat_,face*smoothstep(.6,.95,turn));
@@ -231,21 +238,21 @@ gl_FragColor=vec4(col,1.);}`,
         const still = stillMq.matches;
         const dt = Math.min((ms - last) / 1000, 0.05);
         last = ms;
-        if (!still) clock += dt;
+        if (!still) clock += dt * (1 + U.mood.value * 1.6);
         U.t.value = clock;
 
         const max = Math.max(1, wrap.offsetHeight - window.innerHeight);
         const flat = still || window.innerWidth < 700;
         const q = flat ? 1 : Math.min(1, Math.max(0, window.scrollY / max));
-        cur += (q - cur) * 0.1;
+        cur += (q - cur) * 0.08;
 
         const ss = (a, b) => {
           const x = Math.min(1, Math.max(0, (cur - a) / (b - a)));
           return x * x * (3 - 2 * x);
         };
 
-        const e = flat ? 1 : ss(0, 0.35);
-        const z = flat ? 0 : ss(0.38, 0.68);
+        const e = flat ? 1 : ss(0.04, 0.58);
+        const z = flat ? 0 : ss(0.63, 0.79);
         const far = Math.max(1, 1.15 / cam.aspect);
         const y = -0.15 - 0.2 * z;
         const x = cam.aspect > 1.2 ? -0.65 * (1 - z) : 0;
@@ -254,19 +261,33 @@ gl_FragColor=vec4(col,1.);}`,
         cam.lookAt(x, y, 0);
 
         if (darkRef?.current) {
-          darkRef.current.style.opacity = flat ? "0" : String(ss(0.6, 0.7));
+          darkRef.current.style.opacity = flat ? "0" : String(ss(0.74, 0.8));
         }
         if (copyRef?.current) {
-          copyRef.current.style.opacity = String(1 - z * 3);
-          copyRef.current.style.visibility = z > 0.33 ? "hidden" : "visible";
+          copyRef.current.style.opacity = flat ? "1" : String(1 - ss(0.04, 0.08));
+          copyRef.current.style.visibility = !flat && cur > 0.08 ? "hidden" : "visible";
         }
+        const act =
+          flat || cur < 0.09 || cur > 0.63
+            ? -1
+            : Math.min(2, Math.floor((cur - 0.09) / 0.18));
+        if (chapterRefs?.current) {
+          chapterRefs.current.forEach((el, i) => {
+            if (!el) return;
+            const on = i === act;
+            el.style.opacity = on ? "1" : "0";
+            el.style.transform = on ? "translateY(-50%)" : "translateY(-30%)";
+            el.style.filter = on ? "blur(0px)" : "blur(10px)";
+          });
+        }
+        U.mood.value += ((act === 1 ? 1 : 0) - U.mood.value) * 0.05;
         if (logoRef?.current) {
-          logoRef.current.style.color = cur > 0.63 && !flat ? "#fff" : "";
+          logoRef.current.style.color = cur > 0.77 && !flat ? "#fff" : "";
         }
         if (storyRefs?.current) {
           storyRefs.current.forEach((el, i) => {
             if (!el) return;
-            const on = !flat && cur > 0.7 + i * 0.07;
+            const on = !flat && cur > 0.81 + i * 0.035;
             el.style.opacity = on ? "1" : "0";
             el.style.transform = on ? "none" : "translateY(24px)";
           });
@@ -308,7 +329,7 @@ gl_FragColor=vec4(col,1.);}`,
         renderer.domElement?.remove();
       }
     };
-  }, [wrapRef, pinRef, darkRef, copyRef, logoRef, storyRefs]);
+  }, [wrapRef, pinRef, darkRef, copyRef, logoRef, storyRefs, chapterRefs]);
 
   return <div ref={hostRef} className="absolute inset-0" aria-hidden="true" />;
 }
