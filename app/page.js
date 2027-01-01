@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 
 // Load Three.js ONLY for this hero (never bundled into other routes)
@@ -12,13 +13,6 @@ const ScrollHeadHero = dynamic(
   { ssr: false }
 );
 
-const STORY_LINES = [
-  { text: "SCENE 1. Nora leaves her car keys at home.", color: "#ffffff" },
-  { text: "SCENE 3. Nora drives down the highway.", color: "#ffffff" },
-  { text: "Plot hole. She never took her keys.", color: "#ffc861" },
-  { text: "Fixed: Nora rides home in a cab.", color: "#6ee7b7" },
-];
-
 const CHAPTER_LINES = [
   "Every story has a memory.",
   "Until one scene forgets.",
@@ -26,6 +20,7 @@ const CHAPTER_LINES = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const { data: session, status } = useSession();
   const isAuthenticated = status === "authenticated" && Boolean(session?.user);
   const ctaHref = isAuthenticated ? "/dashboard" : "/login";
@@ -36,17 +31,33 @@ export default function Home() {
   const darkRef = useRef(null);
   const copyRef = useRef(null);
   const logoRef = useRef(null);
-  const storyRefs = useRef([]);
   const chapterRefs = useRef([]);
+  const exitTimerRef = useRef(null);
 
   const [webglFailed, setWebglFailed] = useState(false);
+  const [exiting, setExiting] = useState(false);
   const handleFatalError = useCallback(() => setWebglFailed(true), []);
+
+  useEffect(() => {
+    router.prefetch(ctaHref);
+    return () => {
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    };
+  }, [router, ctaHref]);
+
+  const handleScrollComplete = useCallback(() => {
+    if (exitTimerRef.current) return;
+    setExiting(true);
+    exitTimerRef.current = setTimeout(() => {
+      router.push(ctaHref);
+    }, 180);
+  }, [router, ctaHref]);
 
   return (
     <div
       id="wrap"
       ref={wrapRef}
-      className="relative w-full bg-[#eaecf0] text-[#0b0c10] h-[1400vh] max-[699px]:h-screen motion-reduce:h-screen"
+      className="relative w-full bg-white text-[#0b0c10] h-[1150vh] max-[699px]:h-screen motion-reduce:h-screen"
     >
       <div
         id="pin"
@@ -61,12 +72,12 @@ export default function Home() {
             darkRef={darkRef}
             copyRef={copyRef}
             logoRef={logoRef}
-            storyRefs={storyRefs}
             chapterRefs={chapterRefs}
+            onComplete={handleScrollComplete}
             onFatalError={handleFatalError}
           />
         ) : (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#eaecf0]">
+          <div className="absolute inset-0 flex items-center justify-center bg-white">
             <Image
               src="/images/hero-silhouette.png"
               alt="ScriptForge silhouette"
@@ -78,16 +89,16 @@ export default function Home() {
           </div>
         )}
 
-        {/* Top-left wordmark — turns white once scroll zooms past 77% */}
+        {/* Top-left wordmark — white plate keeps it crisp over the halftone dots */}
         <Link
           ref={logoRef}
           href="/"
-          className="absolute left-[5vw] top-8 z-[2] text-base font-bold uppercase tracking-[0.12em] text-[#0b0c10] transition-colors duration-300"
+          className="absolute left-[5vw] top-8 z-[2] rounded-[2px] bg-white/95 px-2.5 py-0.5 text-base font-bold uppercase tracking-[0.12em] text-[#0b0c10] transition-colors duration-300"
         >
           SCRIPTFORGE
         </Link>
 
-        {/* Dark fade overlay revealed between 74% and 80% scroll */}
+        {/* Dark fade overlay revealed as zoom completes (91% -> 98%) */}
         <div
           id="dark"
           ref={darkRef}
@@ -95,31 +106,15 @@ export default function Home() {
           aria-hidden="true"
         />
 
-        {/* Scroll-revealed continuity story (81% -> 100%, holds after 91.5%) */}
+        {/* Subtle final fade before navigating directly to /login (or /dashboard) */}
         <div
-          id="story"
-          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[22px] px-[8vw] text-center font-screenplay text-[clamp(18px,2.4vw,32px)] leading-[1.45] text-white"
-        >
-          {STORY_LINES.map((line, i) => (
-            <p
-              key={line.text}
-              ref={(el) => {
-                storyRefs.current[i] = el;
-              }}
-              style={{
-                color: line.color,
-                opacity: 0,
-                transform: "translateY(24px)",
-                transition: "opacity 0.5s, transform 0.5s, color 0.5s",
-              }}
-              className="m-0"
-            >
-              {line.text}
-            </p>
-          ))}
-        </div>
+          className={`pointer-events-none absolute inset-0 z-10 bg-[#04020d] transition-opacity duration-200 ${
+            exiting ? "opacity-100" : "opacity-0"
+          }`}
+          aria-hidden="true"
+        />
 
-        {/* Scroll chapter statements (9% -> 63%, hidden on mobile & reduced motion) */}
+        {/* Scroll chapter statements (11% -> 77%, hidden on mobile & reduced motion) */}
         {CHAPTER_LINES.map((text, i) => (
           <div
             key={text}
@@ -147,20 +142,26 @@ export default function Home() {
             CONTINUITY CHECKER FOR WRITERS
           </em>
           <h1 className="m-0 mb-5 text-[clamp(34px,5.4vw,86px)] font-normal leading-[1.02] tracking-[-0.04em] text-[#0b0c10]">
-            <span className="inline-block bg-[#eef0f4] px-[0.08em]">
+            <span className="inline-block bg-white px-[0.08em]">
               Catch plot holes
             </span>
             <br />
-            <span className="inline-block bg-[#eef0f4] px-[0.08em]">
+            <span className="inline-block bg-white px-[0.08em]">
               before readers do.
             </span>
           </h1>
           <p className="m-0 mb-5 max-w-[440px] leading-[1.5]">
             Upload your script and see what doesn&rsquo;t add up.
           </p>
+          <p className="m-0 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.22em] text-[#5b5e68] max-[699px]:hidden motion-reduce:hidden">
+            <span>Scroll to explore</span>
+            <span aria-hidden="true" className="inline-block animate-bounce">
+              ↓
+            </span>
+          </p>
           <Link
             href={ctaHref}
-            className="inline-block rounded-[6px] bg-[#0b0c10] px-[22px] py-[14px] text-base font-normal text-white no-underline transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c10]"
+            className="hidden rounded-[6px] bg-[#0b0c10] px-[22px] py-[14px] text-base font-normal text-white no-underline transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b0c10] max-[699px]:inline-block motion-reduce:inline-block"
           >
             {ctaLabel}
           </Link>
