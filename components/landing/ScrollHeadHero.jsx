@@ -23,7 +23,7 @@ f=mix(max(f,.095-length(p-vec2(-.13,.065))+lobes*.03),f,turn);
 float front=dot(p-vec2(-.233,0.),vec2(-.91,.42));
 front+=smoothstep(.06,-.025,p.y)*.1;
 float keep=1.-smoothstep(-.012,.026,front)*(1.-turn);
-vec3 bgc=vec3(.918,.925,.941);
+vec3 bgc=vec3(1.,1.,1.);
 vec3 col=mix(bgc,vec3(.62,.68,1.),smoothstep(-.09,0.,f)*.45*keep);
 vec3 fl=mix(vec3(.02,.12,.72),vec3(.02,.48,1.),smoothstep(0.,.035,f));
 vec3 mid=mix(vec3(.45,.16,.95),vec3(1.,.08,.62),smoothstep(.35,.65,a1));
@@ -43,16 +43,21 @@ export default function ScrollHeadHero({
   darkRef,
   copyRef,
   logoRef,
-  storyRefs,
   chapterRefs,
+  onComplete,
   onFatalError,
 }) {
   const hostRef = useRef(null);
   const errorCbRef = useRef(onFatalError);
+  const completeCbRef = useRef(onComplete);
 
   useEffect(() => {
     errorCbRef.current = onFatalError;
   }, [onFatalError]);
+
+  useEffect(() => {
+    completeCbRef.current = onComplete;
+  }, [onComplete]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -156,9 +161,42 @@ export default function ScrollHeadHero({
         vertexShader: "void main(){gl_Position=vec4(position,1.);}",
         fragmentShader: `uniform float t,turn;uniform vec2 res,c;
 ${FL}
+// Crisp editorial halftone dot field drifting slowly in the top-left corner
+vec3 halftoneBg(vec2 fragPx, vec2 res, vec3 baseCol, float time){
+  vec2 uv = fragPx / max(res, vec2(1.));
+  // Distance from top-left corner (0, 1) sweeping wider across top and further down left side
+  vec2 rel = vec2(uv.x / 0.50, (1.0 - uv.y) / 0.58);
+  float dist = length(rel);
+  if(dist > 1.35) return baseCol;
+
+  // Cell grid (~18-20px CSS spacing, crisp circular dots)
+  float cellPx = clamp(res.y * 0.022, 13.0, 48.0);
+  // Very slow, calm diagonal drift + gentle breathing radius wave
+  vec2 drift = vec2(time * 0.14, -time * 0.09);
+  vec2 g = fragPx / cellPx + drift;
+  vec2 id = floor(g);
+  vec2 f = fract(g) - 0.5;
+
+  // Sample mask at dot center so circles stay uniform instead of sheared at arc edge
+  vec2 dotUv = ((id + 0.5) - drift) * cellPx / max(res, vec2(1.));
+  vec2 dotRel = vec2(dotUv.x / 0.48, (1.0 - dotUv.y) / 0.56);
+  float dotDist = length(dotRel);
+  float breath = 0.06 * sin(time * 0.85 + dotUv.x * 9.0 - dotUv.y * 7.0);
+  float strength = smoothstep(1.02, 0.0, dotDist + breath);
+  float radius = strength * 0.38;
+  if(radius < 0.025) return baseCol;
+
+  float aa = 1.15 / cellPx;
+  float dotMask = smoothstep(radius + aa, radius - aa, length(f));
+  // Only paint dots over clean white area (never over the flame glow)
+  float isWhite = smoothstep(0.92, 0.995, min(min(baseCol.r, baseCol.g), baseCol.b));
+  return mix(baseCol, vec3(0.043, 0.047, 0.063), dotMask * isWhite);
+}
 void main(){
 vec2 p=(gl_FragCoord.xy-c*res)/res.y/1.04;
-gl_FragColor=vec4(flame(p).rgb,1.);}`,
+vec3 col=flame(p).rgb;
+col=halftoneBg(gl_FragCoord.xy,res,col,t);
+gl_FragColor=vec4(col,1.);}`,
       });
       bg.add(new THREE.Mesh(bgGeo, bgMat));
 
@@ -228,6 +266,8 @@ gl_FragColor=vec4(col,1.);}`,
       let cur = 0;
       let last = 0;
       let clock = 0;
+      let armed = false;
+      let navigated = false;
       const stillMq = window.matchMedia("(prefers-reduced-motion: reduce)");
 
       window.addEventListener("resize", onResize);
@@ -251,8 +291,8 @@ gl_FragColor=vec4(col,1.);}`,
           return x * x * (3 - 2 * x);
         };
 
-        const e = flat ? 1 : ss(0.04, 0.58);
-        const z = flat ? 0 : ss(0.63, 0.79);
+        const e = flat ? 1 : ss(0.05, 0.71);
+        const z = flat ? 0 : ss(0.77, 0.96);
         const far = Math.max(1, 1.15 / cam.aspect);
         const y = -0.15 - 0.2 * z;
         const x = cam.aspect > 1.2 ? -0.65 * (1 - z) : 0;
@@ -261,16 +301,16 @@ gl_FragColor=vec4(col,1.);}`,
         cam.lookAt(x, y, 0);
 
         if (darkRef?.current) {
-          darkRef.current.style.opacity = flat ? "0" : String(ss(0.74, 0.8));
+          darkRef.current.style.opacity = flat ? "0" : String(ss(0.91, 0.98));
         }
         if (copyRef?.current) {
-          copyRef.current.style.opacity = flat ? "1" : String(1 - ss(0.04, 0.08));
-          copyRef.current.style.visibility = !flat && cur > 0.08 ? "hidden" : "visible";
+          copyRef.current.style.opacity = flat ? "1" : String(1 - ss(0.05, 0.1));
+          copyRef.current.style.visibility = !flat && cur > 0.1 ? "hidden" : "visible";
         }
         const act =
-          flat || cur < 0.09 || cur > 0.63
+          flat || cur < 0.11 || cur > 0.77
             ? -1
-            : Math.min(2, Math.floor((cur - 0.09) / 0.18));
+            : Math.min(2, Math.floor((cur - 0.11) / 0.22));
         if (chapterRefs?.current) {
           chapterRefs.current.forEach((el, i) => {
             if (!el) return;
@@ -282,15 +322,16 @@ gl_FragColor=vec4(col,1.);}`,
         }
         U.mood.value += ((act === 1 ? 1 : 0) - U.mood.value) * 0.05;
         if (logoRef?.current) {
-          logoRef.current.style.color = cur > 0.77 && !flat ? "#fff" : "";
+          const dark = cur > 0.94 && !flat;
+          logoRef.current.style.color = dark ? "#fff" : "";
+          logoRef.current.style.backgroundColor = dark ? "transparent" : "";
         }
-        if (storyRefs?.current) {
-          storyRefs.current.forEach((el, i) => {
-            if (!el) return;
-            const on = !flat && cur > 0.81 + i * 0.035;
-            el.style.opacity = on ? "1" : "0";
-            el.style.transform = on ? "none" : "translateY(24px)";
-          });
+
+        // Guard against instant bounce if returning via browser Back button at bottom of page
+        if (q < 0.88) armed = true;
+        if (!flat && armed && !navigated && q >= 0.96 && cur >= 0.96) {
+          navigated = true;
+          completeCbRef.current?.();
         }
 
         man.rotation.y = (-Math.PI / 2) * (1 - e);
@@ -329,7 +370,7 @@ gl_FragColor=vec4(col,1.);}`,
         renderer.domElement?.remove();
       }
     };
-  }, [wrapRef, pinRef, darkRef, copyRef, logoRef, storyRefs, chapterRefs]);
+  }, [wrapRef, pinRef, darkRef, copyRef, logoRef, chapterRefs]);
 
   return <div ref={hostRef} className="absolute inset-0" aria-hidden="true" />;
 }

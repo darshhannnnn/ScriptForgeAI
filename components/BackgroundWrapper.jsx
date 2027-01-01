@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import LiquidEther from "./LiquidEther";
 
-const DARK_COLORS = ["#064e3b", "#0f172a", "#115e59"];
+const DARK_COLORS = ["#0a0a0a", "#171717", "#262626"];
 const LIGHT_COLORS = ["#e2e8f0", "#ecfdf5", "#f1f5f9"];
 
 export default function BackgroundWrapper({ children }) {
@@ -61,7 +61,7 @@ export default function BackgroundWrapper({ children }) {
           className="absolute inset-0"
           style={{
             background: isDark
-              ? "radial-gradient(ellipse 80% 55% at 70% 15%, rgba(16, 185, 129, 0.14), transparent 65%), radial-gradient(ellipse 60% 45% at 15% 85%, rgba(15, 118, 110, 0.12), transparent 65%)"
+              ? "radial-gradient(ellipse 80% 55% at 70% 15%, rgba(255, 255, 255, 0.045), transparent 65%), radial-gradient(ellipse 60% 45% at 15% 85%, rgba(163, 163, 163, 0.035), transparent 65%)"
               : "radial-gradient(ellipse 80% 55% at 70% 15%, rgba(16, 185, 129, 0.10), transparent 65%), radial-gradient(ellipse 60% 45% at 15% 85%, rgba(148, 163, 184, 0.18), transparent 65%)",
           }}
         />

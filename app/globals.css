@@ -7,8 +7,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-instrument-serif), var(--font-geist-sans), Georgia, serif;
-  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-sans: "Times New Roman", Times, serif;
+  --font-serif: "Times New Roman", Times, serif;
   --font-mono: var(--font-geist-mono);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -81,37 +81,37 @@
 }
 
 .dark {
-  --background: #0b1116;
-  --foreground: #f1f5f9;
-  --card: #111921;
-  --card-foreground: #f1f5f9;
-  --popover: #111921;
-  --popover-foreground: #f1f5f9;
-  --primary: #10b981;
-  --primary-foreground: #052e22;
-  --secondary: #17212b;
-  --secondary-foreground: #f1f5f9;
-  --muted: #17212b;
-  --muted-foreground: #94a3b8;
-  --accent: #0c2620;
-  --accent-foreground: #6ee7b7;
+  --background: #0a0a0a;
+  --foreground: #f5f5f4;
+  --card: #111111;
+  --card-foreground: #f5f5f4;
+  --popover: #141414;
+  --popover-foreground: #f5f5f4;
+  --primary: #f5f5f4;
+  --primary-foreground: #0a0a0a;
+  --secondary: #1a1a1a;
+  --secondary-foreground: #f5f5f4;
+  --muted: #1a1a1a;
+  --muted-foreground: #a3a3a3;
+  --accent: #1f1f1f;
+  --accent-foreground: #f5f5f4;
   --destructive: #ef4444;
-  --border: rgb(148 163 184 / 16%);
-  --input: rgb(148 163 184 / 20%);
-  --ring: #34d399;
+  --border: rgb(255 255 255 / 12%);
+  --input: rgb(255 255 255 / 16%);
+  --ring: #d4d4d4;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar: #0f0f0f;
+  --sidebar-foreground: #f5f5f4;
+  --sidebar-primary: #f5f5f4;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #1a1a1a;
+  --sidebar-accent-foreground: #f5f5f4;
+  --sidebar-border: rgb(255 255 255 / 10%);
+  --sidebar-ring: #737373;
 }
 
 /* Custom Font kept available via .ivy-font only for opt-in legacy pages */
@@ -129,10 +129,10 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-instrument-serif), var(--font-geist-sans), Georgia, serif;
+    font-family: "Times New Roman", Times, serif;
   }
   h1, h2, h3, h4, h5, h6, p, a, button, input, textarea, select, label {
-    font-family: var(--font-instrument-serif), var(--font-geist-sans), Georgia, serif;
+    font-family: "Times New Roman", Times, serif;
   }
 }
 
@@ -174,9 +174,23 @@
   }
 }
 
-/* Legacy utility class remapped to Instrument Serif so the whole site stays consistent */
+/* Preserve Instrument Serif strictly on the hero landing page */
+.font-hero,
+.font-hero h1,
+.font-hero h2,
+.font-hero h3,
+.font-hero p,
+.font-hero a,
+.font-hero button,
+.font-hero em,
+.font-hero span,
+.font-hero div {
+  font-family: var(--font-instrument-serif), Georgia, serif;
+}
+
+/* Legacy utility class remapped to Times New Roman for the rest of the site */
 .ivy-font {
-  font-family: var(--font-instrument-serif), var(--font-geist-sans), Georgia, serif;
+  font-family: "Times New Roman", Times, serif;
 }
 
 /* Screenplay sample font helper */
@@ -184,12 +198,12 @@
   font-family: var(--font-courier-prime), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Exclude StaggeredMenu items from custom font */
+/* StaggeredMenu items use Times New Roman */
 .sm-panel-item,
 .sm-panel-itemLabel,
 .sm-socials-title,
 .sm-socials-link {
-  font-family: var(--font-instrument-serif), Georgia, serif !important;
+  font-family: "Times New Roman", Times, serif !important;
 }
 
 /* Assistant page animations */
@@ -402,10 +416,10 @@
 }
 
 .dark .agent-modal-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(16, 185, 129, 0.4);
+  background-color: rgba(255, 255, 255, 0.22);
 }
 
 .dark .agent-modal-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(16, 185, 129, 0.6);
+  background-color: rgba(255, 255, 255, 0.35);
 }
 

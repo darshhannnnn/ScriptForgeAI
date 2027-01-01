@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import Link from 'next/link';
 import { useSession, signOut } from 'next-auth/react';
@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import ThemeToggle from '@/components/ThemeToggle';
+import ScriptForgeMark from '@/components/ScriptForgeMark';
 
 export const StaggeredMenu = ({
   position = 'right',
@@ -21,7 +22,7 @@ export const StaggeredMenu = ({
   displaySocials = true,
   displayItemNumbering = true,
   className,
-  logoUrl = '/chain-forecast.svg',
+  logoUrl = '/scriptforge-logo.svg',
   menuButtonColor = '#fff',
   openMenuButtonColor = '#fff',
   changeMenuColorOnOpen = true,
@@ -32,7 +33,15 @@ export const StaggeredMenu = ({
 }) => {
   const { data: session, status } = useSession();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const openRef = useRef(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const panelRef = useRef(null);
   const preLayersRef = useRef(null);
@@ -410,19 +419,27 @@ export const StaggeredMenu = ({
         </div>
 
         <header
-          className="staggered-menu-header absolute top-0 left-0 w-full flex items-center justify-between p-[2em] bg-transparent pointer-events-none z-20"
+          className={`staggered-menu-header absolute top-0 left-0 w-full flex items-center justify-between px-[2em] py-4 pointer-events-none z-20 transition-colors duration-200 ${
+            scrolled && !open
+              ? 'bg-background/85 backdrop-blur-md border-b border-border/60'
+              : 'bg-transparent'
+          }`}
           aria-label="Main navigation header">
           <div className="flex items-center gap-3 pointer-events-auto">
             <div
               className="sm-logo flex items-center select-none"
-              aria-label="Logo">
-              <img
-                src={logoUrl || '/chain-forecast.svg'}
-                alt="Logo"
-                className="sm-logo-img block h-8 w-auto object-contain dark:invert"
-                draggable={false}
-                width={110}
-                height={24} />
+              aria-label="ScriptForge Logo">
+              {logoUrl === '/scriptforge-logo.svg' || !logoUrl ? (
+                <ScriptForgeMark className="h-6 w-6 text-[#0b0c10] dark:text-[#f5f5f4]" />
+              ) : (
+                <img
+                  src={logoUrl}
+                  alt="Logo"
+                  className="sm-logo-img block h-8 w-auto object-contain dark:invert"
+                  draggable={false}
+                  width={110}
+                  height={24} />
+              )}
             </div>
             {/* Dark mode toggle */}
             <ThemeToggle />
