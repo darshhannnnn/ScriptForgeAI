@@ -219,22 +219,22 @@ export default function LoginPage() {
       {/* Halftone corner dots strictly on the login page */}
       <HalftoneCorner />
 
-      {/* Top-right wordmark — clear of top-left ThemeToggle, halftone dots, and Menu button */}
-      <Link
-        href="/"
-        className="fixed right-[7.5rem] top-[1.35rem] z-30 hidden items-center gap-2 text-base font-bold uppercase tracking-[0.12em] text-[#0b0c10] no-underline sm:inline-flex dark:text-[#f5f5f4]"
-      >
-        <ScriptForgeMark className="h-4 w-4 shrink-0" />
-        <span>SCRIPTFORGE</span>
-      </Link>
-
-      {/* Top-right menu */}
+      {/* Top-right menu (with aligned SCRIPTFORGE wordmark) */}
       <div className="pointer-events-none fixed left-0 right-0 top-0 z-40">
         <div className="pointer-events-auto">
           <StaggeredMenu
             position="right"
             isFixed={true}
             logoUrl="/scriptforge-logo.svg"
+            brandRight={
+              <Link
+                href="/"
+                className="hidden items-center gap-2 text-base font-bold uppercase leading-none tracking-[0.12em] text-[#0b0c10] no-underline sm:inline-flex dark:text-[#f5f5f4]"
+              >
+                <ScriptForgeMark className="h-4 w-4 shrink-0" />
+                <span>SCRIPTFORGE</span>
+              </Link>
+            }
             accentColor="#f5f5f4"
             colors={["#0a0a0a", "#141414", "#222222"]}
             menuButtonColor={menuBtnColor}
