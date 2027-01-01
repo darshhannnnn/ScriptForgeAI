@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import ScriptForgeMark from "@/components/ScriptForgeMark";
 
 // Load Three.js ONLY for this hero (never bundled into other routes)
 const ScrollHeadHero = dynamic(
@@ -57,7 +58,7 @@ export default function Home() {
     <div
       id="wrap"
       ref={wrapRef}
-      className="relative w-full bg-white text-[#0b0c10] h-[1150vh] max-[699px]:h-screen motion-reduce:h-screen"
+      className="font-hero relative w-full bg-white text-[#0b0c10] h-[1150vh] max-[699px]:h-screen motion-reduce:h-screen"
     >
       <div
         id="pin"
@@ -89,13 +90,14 @@ export default function Home() {
           </div>
         )}
 
-        {/* Top-left wordmark — white plate keeps it crisp over the halftone dots */}
+        {/* Top-right wordmark on clean background, clear of the top-left halftone dots */}
         <Link
           ref={logoRef}
           href="/"
-          className="absolute left-[5vw] top-8 z-[2] rounded-[2px] bg-white/95 px-2.5 py-0.5 text-base font-bold uppercase tracking-[0.12em] text-[#0b0c10] transition-colors duration-300"
+          className="absolute right-[5vw] top-8 z-[2] inline-flex items-center gap-2 text-base font-bold uppercase tracking-[0.12em] text-[#0b0c10] transition-colors duration-300"
         >
-          SCRIPTFORGE
+          <ScriptForgeMark className="h-4 w-4 shrink-0" />
+          <span>SCRIPTFORGE</span>
         </Link>
 
         {/* Dark fade overlay revealed as zoom completes (91% -> 98%) */}

@@ -1,5 +1,9 @@
-<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ScriptForge">
-  <path d="M5 7.5C5 6.12 6.12 5 7.5 5H17L23 11V20.5C23 21.88 21.88 23 20.5 23H7.5C6.12 23 5 21.88 5 20.5V7.5Z" fill="#0B0D12"/>
-  <path d="M9.5 11H16M9.5 14.5H18.5M9.5 18H14" stroke="white" stroke-width="1.9" stroke-linecap="round"/>
-  <circle cx="18.2" cy="18" r="1.6" fill="white"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" fill="none">
+  <style>
+    path { fill: #0b0c10; }
+    @media (prefers-color-scheme: dark) {
+      path { fill: #f5f5f4; }
+    }
+  </style>
+  <path d="M300 0H700A100 100 0 0 1 800 100V300H400V150A50 50 0 0 0 300 150V400H700V700A100 100 0 0 1 600 800H100A100 100 0 0 1 0 700V500H100V650A50 50 0 0 0 200 650V100A100 100 0 0 1 300 0Z" />
 </svg>

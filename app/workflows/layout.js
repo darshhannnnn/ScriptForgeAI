@@ -54,7 +54,7 @@ export default function WorkflowsLayout({ children }) {
           <StaggeredMenu
             position="right"
             isFixed={true}
-            logoUrl="/chain-forecast.svg"
+            logoUrl="/scriptforge-logo.svg"
             accentColor="#10b981"
             colors={["#0f172a", "#111827", "#1f2937"]}
             menuButtonColor={menuBtnColor}

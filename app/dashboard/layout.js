@@ -36,7 +36,7 @@ export default function DashboardLayout({ children }) {
           <StaggeredMenu
             position="right"
             isFixed={true}
-            logoUrl="/chain-forecast.svg"
+            logoUrl="/scriptforge-logo.svg"
             accentColor="#22c55e"
             colors={["#0f172a", "#111827", "#1f2937"]}
             menuButtonColor={menuBtnColor}
@@ -54,7 +54,7 @@ export default function DashboardLayout({ children }) {
       </div>
 
       {/* Main Content */}
-      <main className="pt-20">
+      <main className="pt-24">
         <ApiKeyProvider>
           {children}
         </ApiKeyProvider>
