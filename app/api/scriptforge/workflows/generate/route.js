@@ -20,7 +20,7 @@ export async function POST(req) {
     await connectDB();
 
     const body = await req.json();
-    const { brief, inputs } = body;
+    const { brief, inputs, preGeneratedWorkflow, reasoning: clientReasoning } = body;
 
     if (!brief) {
       return NextResponse.json(
@@ -29,23 +29,34 @@ export async function POST(req) {
       );
     }
 
-    // Get user's personal API key (falls back to env var)
-    const apiKey = await getUserGeminiKey(session);
-    const scriptForgeAI = createScriptForgeAI(apiKey);
+    let savedWorkflow;
+    let finalReasoning = '';
 
-    // Generate workflow using Gemini
-    const { workflow, reasoning } = await scriptForgeAI.generateWorkflow(
-      { brief, inputs },
-      session.user.id
-    );
+    if (preGeneratedWorkflow) {
+      // Client pre-generated the workflow using Puter.js
+      preGeneratedWorkflow.userId = session.user.id;
+      preGeneratedWorkflow.createdAt = new Date();
+      preGeneratedWorkflow.updatedAt = new Date();
+      savedWorkflow = await ScriptWorkflow.create(preGeneratedWorkflow);
+      finalReasoning = clientReasoning || preGeneratedWorkflow.reasoning || 'Workflow generated client-side via Puter.js';
+    } else {
+      // Get user's personal API key (falls back to env var)
+      const apiKey = await getUserGeminiKey(session);
+      const scriptForgeAI = createScriptForgeAI(apiKey);
 
-    // Save to database
-    const savedWorkflow = await ScriptWorkflow.create(workflow);
+      // Generate workflow using Gemini
+      const generated = await scriptForgeAI.generateWorkflow(
+        { brief, inputs },
+        session.user.id
+      );
+      savedWorkflow = await ScriptWorkflow.create(generated.workflow);
+      finalReasoning = generated.reasoning;
+    }
 
     return NextResponse.json({
       success: true,
       workflow: savedWorkflow,
-      reasoning
+      reasoning: finalReasoning
     });
   } catch (error) {
     console.error('Error generating workflow:', error);

@@ -5,6 +5,8 @@ import { getUserGeminiKey } from '@/lib/api-key-utils';
 import connectDB from '@/lib/mongodb';
 import ScriptWorkflow from '@/lib/models/ScriptWorkflow';
 import { AGENT_DEFINITIONS } from '@/lib/agents/definitions';
+import { getAgentPrompt } from '@/lib/agents/prompt-builder';
+import { updateGraph } from '@/lib/agents/story-knowledge-graph';
 // Use unified executor with AI SDK (has built-in retry, timeout, crash prevention)
 import { executeAgent } from '@/lib/agents/unified-executor';
 
@@ -202,7 +204,7 @@ export async function POST(req) {
     await connectDB();
 
     const body = await req.json();
-    const { workflowId, singleAgentId, agentType: requestedAgentType, customPrompt } = body;
+    const { workflowId, singleAgentId, agentType: requestedAgentType, customPrompt, getPromptOnly, preExecutedResult } = body;
 
     if (!workflowId) {
       return NextResponse.json(
@@ -225,6 +227,170 @@ export async function POST(req) {
 
     // Get user's personal API key (falls back to env var)
     const apiKey = await getUserGeminiKey(session);
+
+    // Support prompt-only retrieval for client-side Puter.js execution
+    if (getPromptOnly && singleAgentId) {
+      const node = workflow.nodes.find(n => n.id === singleAgentId);
+      if (!node) {
+        return NextResponse.json({ error: 'Node not found' }, { status: 404 });
+      }
+
+      // Build context from workflow and any previously executed agents
+      let agentContext = {
+        storyBrief: workflow.brief || '',
+        manuscript: workflow.inputs?.manuscript || workflow.inputs?.fullText || '',
+        previousResults: {},
+        customPrompt: customPrompt || node.data.customPrompt || null,
+        workflowId: workflow._id.toString(),
+      };
+
+      for (const n of workflow.nodes) {
+        if (n.id !== singleAgentId && n.data.result) {
+          agentContext.previousResults[n.data.agentType] = n.data.result;
+
+          if (n.data.agentType === 'story-intelligence') {
+            agentContext.storyContext = n.data.result;
+          } else if (n.data.agentType === 'knowledge-graph') {
+            agentContext.knowledgeGraph = n.data.result;
+          } else if (n.data.agentType === 'temporal-reasoning') {
+            agentContext.timeline = n.data.result;
+          } else if (n.data.agentType === 'continuity-validator') {
+            agentContext.continuityReport = n.data.result;
+          } else if (n.data.agentType === 'creative-coauthor') {
+            agentContext.suggestions = n.data.result;
+          } else if (n.data.agentType === 'intelligent-recall') {
+            agentContext.memoryBank = n.data.result;
+          }
+        }
+      }
+
+      const effectiveAgentType = requestedAgentType || node.data.agentType;
+      const prompt = getAgentPrompt(effectiveAgentType, agentContext);
+      const finalPrompt = customPrompt ? `${customPrompt}\n\n${prompt}` : prompt;
+
+      return NextResponse.json({
+        success: true,
+        prompt: finalPrompt
+      });
+    }
+
+    // Support client-executed results save (via Puter.js)
+    if (preExecutedResult && singleAgentId) {
+      const nodeIndex = workflow.nodes.findIndex(n => n.id === singleAgentId);
+      if (nodeIndex === -1) {
+        return NextResponse.json({ error: 'Node not found' }, { status: 404 });
+      }
+      
+      const node = workflow.nodes[nodeIndex];
+      const effectiveAgentType = requestedAgentType || node.data.agentType;
+      
+      const latestNodesWorkflow = await ScriptWorkflow.findById(workflow._id)
+        .select('nodes analysisContext')
+        .lean();
+      
+      const nodesClone = deepClone(latestNodesWorkflow?.nodes || []);
+      const updatedNode = nodesClone.find(n => n.id === singleAgentId);
+      
+      if (updatedNode) {
+        updatedNode.data.status = 'success';
+        updatedNode.data.result = preExecutedResult;
+        updatedNode.data.output = formatAgentOutput(effectiveAgentType, preExecutedResult);
+        updatedNode.data.error = null;
+        updatedNode.data.input = {
+          storyBrief: workflow.brief?.substring(0, 500) + '...',
+          hasManuscript: !!(workflow.inputs?.manuscript || workflow.inputs?.fullText),
+          previousAgents: nodesClone.filter(n => n.id !== singleAgentId && n.data.result).map(n => n.data.agentType)
+        };
+      }
+      
+      const updatedContext = {
+        ...(latestNodesWorkflow?.analysisContext || {})
+      };
+      
+      if (effectiveAgentType === 'story-intelligence') {
+        updatedContext.storyContext = preExecutedResult;
+      } else if (effectiveAgentType === 'knowledge-graph') {
+        updatedContext.knowledgeGraph = preExecutedResult;
+      } else if (effectiveAgentType === 'temporal-reasoning') {
+        updatedContext.timeline = preExecutedResult;
+      } else if (effectiveAgentType === 'continuity-validator') {
+        updatedContext.continuityReport = preExecutedResult;
+      } else if (effectiveAgentType === 'creative-coauthor') {
+        updatedContext.suggestions = preExecutedResult;
+      } else if (effectiveAgentType === 'intelligent-recall') {
+        updatedContext.memoryBank = preExecutedResult;
+      }
+      
+      await persistNodeData(workflow._id, singleAgentId, updatedNode?.data || node.data, {
+        analysisContext: updatedContext
+      });
+
+      // Special storage of Knowledge Graph in Neo4j if database is connected
+      if (effectiveAgentType === 'knowledge-graph' && preExecutedResult.characters) {
+        try {
+          const chapterId = `workflow-${workflow._id}`;
+          await updateGraph({
+            chapterId,
+            chapterNumber: 1,
+            summary: workflow.brief?.substring(0, 200) || '',
+            workflowId: workflow._id.toString(),
+            characters: preExecutedResult.characters || [],
+            locations: preExecutedResult.locations || [],
+            objects: preExecutedResult.objects || [],
+            events: (preExecutedResult.events || []).map(e => ({
+              ...e,
+              characters: e.participants || [],
+              type: e.type || 'action'
+            })),
+            relationships: (preExecutedResult.relationships || []).map(r => ({
+              id: r.id,
+              source: r.from,
+              sourceType: 'Character',
+              target: r.to,
+              targetType: 'Character',
+              type: r.type,
+              description: r.description,
+              strength: r.strength
+            })),
+            plotThreads: (preExecutedResult.plotThreads || []).map(p => ({
+              ...p,
+              status: p.status === 'active' ? 'developing' : 
+                      p.status === 'resolved' ? 'resolved' :
+                      p.status === 'dormant' ? 'abandoned' : 'introduced'
+            })),
+            stateChanges: [],
+            temporalMarkers: [],
+            version: 1,
+            timestamp: new Date().toISOString(),
+            context: {
+              activeCharacters: (preExecutedResult.characters || []).map(c => c.name),
+              currentLocation: preExecutedResult.locations?.[0]?.name || null,
+              currentTimeline: 'present',
+              recentEvents: (preExecutedResult.events || []).slice(0, 5).map(e => e.name),
+              openPlotThreads: (preExecutedResult.plotThreads || []).filter(p => p.status === 'active').map(p => p.name),
+              mood: 'neutral',
+              tension: 'medium'
+            }
+          });
+          console.log('[API Execute] Neo4j graph storage successful for pre-executed result');
+        } catch (graphError) {
+          console.warn('[API Execute] Optional Neo4j graph storage failed:', graphError);
+        }
+      }
+      
+      return NextResponse.json({
+        success: true,
+        result: preExecutedResult,
+        nodeData: {
+          ...updatedNode.data,
+          status: 'success',
+          result: preExecutedResult,
+          output: formatAgentOutput(effectiveAgentType, preExecutedResult),
+          input: updatedNode.data.input
+        },
+        message: `${effectiveAgentType} saved successfully (client-executed)`
+      });
+    }
 
     // Handle single agent execution
     if (singleAgentId) {
