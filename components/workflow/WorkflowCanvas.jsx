@@ -375,6 +375,32 @@ export default function WorkflowCanvas({
     }
   }, [nodes]);
 
+  // Helper to query Puter client-side
+  const runAgentWithPuter = useCallback(async (prompt) => {
+    const model = 'google/gemini-3.5-flash';
+    const responseText = await window.puter.ai.chat(prompt, { model });
+    
+    // Parse output
+    let cleanedText = responseText.trim();
+    const jsonBlockMatch = cleanedText.match(/\{[\s\S]*\}/);
+    if (jsonBlockMatch) {
+      cleanedText = jsonBlockMatch[0];
+    } else {
+      // Fallback to array match if array (e.g. intelligent recall returns array of objects)
+      const jsonArrayMatch = cleanedText.match(/\[[\s\S]*\]/);
+      if (jsonArrayMatch) {
+        cleanedText = jsonArrayMatch[0];
+      }
+    }
+    
+    try {
+      return JSON.parse(cleanedText);
+    } catch (parseError) {
+      console.warn('Puter output parsing failed, returning raw string', parseError);
+      return { result: responseText };
+    }
+  }, []);
+
   // Function to execute a single agent
   const executeAgentById = useCallback(async (nodeId, agentType, keepModalOpen = false, customPrompt = null) => {
     if (!ensureKey()) return;
@@ -404,18 +430,71 @@ export default function WorkflowCanvas({
     toast.loading(`Running ${agentType}...`, { id: `agent-${nodeId}` });
 
     try {
-      const response = await fetch('/api/scriptforge/workflows/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          workflowId: workflow?._id,
-          singleAgentId: nodeId,
-          agentType: agentType,
-          customPrompt: customPrompt || undefined,
-        }),
-      });
+      let data;
+      const isPuterAvailable = typeof window !== 'undefined' && window.puter && window.puter.ai;
 
-      const data = await response.json();
+      if (isPuterAvailable) {
+        try {
+          // 1. Get compiled prompt from server
+          const promptResponse = await fetch('/api/scriptforge/workflows/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              workflowId: workflow?._id,
+              singleAgentId: nodeId,
+              agentType: agentType,
+              customPrompt: customPrompt || undefined,
+              getPromptOnly: true
+            }),
+          });
+          const promptData = await promptResponse.json();
+          if (!promptData.success) {
+            throw new Error(promptData.error || 'Failed to generate prompt');
+          }
+
+          // 2. Execute via Puter
+          const puterResult = await runAgentWithPuter(promptData.prompt);
+
+          // 3. Save result on server
+          const saveResponse = await fetch('/api/scriptforge/workflows/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              workflowId: workflow?._id,
+              singleAgentId: nodeId,
+              agentType: agentType,
+              preExecutedResult: puterResult
+            }),
+          });
+          data = await saveResponse.json();
+        } catch (puterError) {
+          console.warn('Puter execution failed, falling back to server:', puterError);
+          // Fall back to server
+          const response = await fetch('/api/scriptforge/workflows/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              workflowId: workflow?._id,
+              singleAgentId: nodeId,
+              agentType: agentType,
+              customPrompt: customPrompt || undefined,
+            }),
+          });
+          data = await response.json();
+        }
+      } else {
+        const response = await fetch('/api/scriptforge/workflows/execute', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            workflowId: workflow?._id,
+            singleAgentId: nodeId,
+            agentType: agentType,
+            customPrompt: customPrompt || undefined,
+          }),
+        });
+        data = await response.json();
+      }
       console.log('Agent execution response:', data);
       console.log('Current detailAgent:', detailAgent);
       console.log('Executing nodeId:', nodeId);
@@ -509,7 +588,7 @@ export default function WorkflowCanvas({
     } finally {
       setExecutingNodeId(null);
     }
-  }, [executingNodeId, workflow, updateNodeStatus, handleNodeClick, setNodes, onRefresh]);
+  }, [executingNodeId, workflow, updateNodeStatus, handleNodeClick, setNodes, onRefresh, runAgentWithPuter]);
 
   const handleRunAgentFromModal = useCallback((agent, customPrompt) => {
     // Trigger agent execution - keep modal open to show results
@@ -660,17 +739,67 @@ export default function WorkflowCanvas({
 
         try {
           // Execute single agent
-          const response = await fetch('/api/scriptforge/workflows/execute', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              workflowId: workflow?._id,
-              singleAgentId: node.id,
-              agentType: agentType,
-            }),
-          });
+          let data;
+          const isPuterAvailable = typeof window !== 'undefined' && window.puter && window.puter.ai;
 
-          const data = await response.json();
+          if (isPuterAvailable) {
+            try {
+              // 1. Get compiled prompt from server
+              const promptResponse = await fetch('/api/scriptforge/workflows/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  workflowId: workflow?._id,
+                  singleAgentId: node.id,
+                  agentType: agentType,
+                  getPromptOnly: true
+                }),
+              });
+              const promptData = await promptResponse.json();
+              if (!promptData.success) {
+                throw new Error(promptData.error || 'Failed to generate prompt');
+              }
+
+              // 2. Execute via Puter
+              const puterResult = await runAgentWithPuter(promptData.prompt);
+
+              // 3. Save result on server
+              const saveResponse = await fetch('/api/scriptforge/workflows/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  workflowId: workflow?._id,
+                  singleAgentId: node.id,
+                  agentType: agentType,
+                  preExecutedResult: puterResult
+                }),
+              });
+              data = await saveResponse.json();
+            } catch (puterErr) {
+              console.warn(`Puter execution failed for ${agentType}, falling back to server:`, puterErr);
+              const response = await fetch('/api/scriptforge/workflows/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  workflowId: workflow?._id,
+                  singleAgentId: node.id,
+                  agentType: agentType,
+                }),
+              });
+              data = await response.json();
+            }
+          } else {
+            const response = await fetch('/api/scriptforge/workflows/execute', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                workflowId: workflow?._id,
+                singleAgentId: node.id,
+                agentType: agentType,
+              }),
+            });
+            data = await response.json();
+          }
 
           if (data.success && data.nodeData) {
             // Update the node with results

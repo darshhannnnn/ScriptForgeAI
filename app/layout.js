@@ -1,8 +1,15 @@
-import { Geist, Geist_Mono, Courier_Prime } from "next/font/google";
+import { Instrument_Serif, Geist, Geist_Mono, Courier_Prime } from "next/font/google";
 import "./globals.css";
 import BackgroundWrapper from "@/components/BackgroundWrapper";
 import AuthProvider from "@/components/AuthProvider";
 import ToastProvider from "@/components/ToastProvider";
+
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-instrument-serif",
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+});
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -46,11 +53,11 @@ export default function RootLayout({ children }) {
           }}
         />
         {/* Favicon and meta */}
-        <link rel="icon" href="/chain-forecast.svg" />
-        <link rel="apple-touch-icon" href="/chain-forecast.svg" />
-        <meta name="theme-color" content="#0f172a" />
+        <link rel="icon" href="/scriptforge-logo.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/scriptforge-logo.svg" />
+        <meta name="theme-color" content="#0b1116" />
       </head>
-      <body className={`${geistSans.variable} ${geistMono.variable} ${courierPrime.variable} antialiased`}>
+      <body className={`${instrumentSerif.variable} ${geistSans.variable} ${geistMono.variable} ${courierPrime.variable} antialiased`}>
         <AuthProvider>
           <ToastProvider />
           <BackgroundWrapper>

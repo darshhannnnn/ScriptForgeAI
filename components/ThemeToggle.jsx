@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { Moon, Sun } from "lucide-react";
 
 const STORAGE_KEY = "theme";
 const THEME_EVENT = "scriptforge-theme-change";
@@ -42,9 +43,11 @@ export default function ThemeToggle({ className = "" }) {
     () => "light"
   );
 
+  const isDark = theme === "dark";
+
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-  }, [theme]);
+    document.documentElement.classList.toggle("dark", isDark);
+  }, [isDark]);
 
   const setTheme = useCallback((nextTheme) => {
     try {
@@ -59,20 +62,20 @@ export default function ThemeToggle({ className = "" }) {
   }, []);
 
   const toggle = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
+    setTheme(isDark ? "light" : "dark");
   };
 
   return (
     <button
       type="button"
       onClick={toggle}
-      aria-label="Toggle dark mode"
-      className={`inline-flex items-center gap-2 rounded-full border border-slate-200/30 bg-white/10 px-3 py-1 text-sm text-slate-900 dark:text-white backdrop-blur hover:bg-white/20 transition-colors dark:border-slate-800/60 ${className}`}
+      aria-pressed={isDark}
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      className={`inline-flex h-9 w-9 sm:w-auto sm:px-3 items-center justify-center gap-2 rounded-lg border border-border bg-card/80 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${className}`}
     >
-      <span className="inline-block h-4 w-4 rounded-full bg-yellow-300 dark:hidden" />
-      <span className="hidden h-4 w-4 rounded-full bg-emerald-400 dark:inline-block" />
-      <span className="hidden sm:inline">{theme === "dark" ? "Dark" : "Light"}</span>
+      <Sun className="h-4 w-4 hidden dark:block" aria-hidden="true" />
+      <Moon className="h-4 w-4 block dark:hidden" aria-hidden="true" />
+      <span className="hidden sm:inline">{isDark ? "Light" : "Dark"}</span>
     </button>
   );
 }

@@ -13,6 +13,7 @@ import {
   Loader2, Clapperboard, CheckCircle2, AlertCircle, FileType, Eye, EyeOff
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { AGENT_DEFINITIONS } from "@/lib/agents/definitions";
 
 const EXAMPLE_WORKFLOWS = [
   {
@@ -209,6 +210,149 @@ export default function CreateWorkflowPage() {
     setCharCount(example.description.length);
   };
 
+  const generateWorkflowWithPuter = async (brief, inputContext) => {
+    const prompt = `You are an expert AI workflow architect for scriptwriting and filmmaking.
+Your task is to design an intelligent workflow using ALL available agents to help the user achieve their goal.
+
+User Brief: ${brief}
+
+IMPORTANT: You MUST include ALL 7 agents in every workflow. This is a comprehensive scriptwriting tool that requires all agents working together.
+
+Available Agents (INCLUDE ALL OF THEM):
+${Object.values(AGENT_DEFINITIONS).map(agent => `
+- ${agent.name} (${agent.id})
+  Description: ${agent.description}
+  Capabilities: ${agent.capabilities.join(', ')}
+  Inputs: ${agent.inputs.join(', ')}
+  Outputs: ${agent.outputs.join(', ')}
+`).join('\n')}
+
+Input Context:
+${inputContext}
+
+Design a workflow that:
+1. INCLUDES ALL 7 AGENTS - story-intelligence, knowledge-graph, temporal-reasoning, continuity-validator, creative-coauthor, intelligent-recall, cinematic-teaser
+2. Creates a logical flow where outputs from one agent feed into inputs of another
+3. Ensures comprehensive coverage for script analysis, validation, and enhancement
+4. Provides semantic meaning for each connection (edge) between agents
+
+The standard flow should be:
+- story-intelligence (first - analyzes the script)
+- knowledge-graph (builds entity relationships from story intelligence)
+- temporal-reasoning (validates timeline using knowledge graph)
+- continuity-validator (checks consistency using knowledge graph and timeline)
+- creative-coauthor (suggests improvements based on all analysis)
+- intelligent-recall (enables Q&A about the story)
+- cinematic-teaser (generates promotional content at the end)
+
+Return a JSON object with:
+{
+  "workflowName": "Descriptive workflow name",
+  "reasoning": "Explanation of the workflow design",
+  "agents": [
+    {
+      "agentId": "agent-type",
+      "position": { "x": number, "y": number }
+    }
+  ],
+  "connections": [
+    {
+      "from": "agentId",
+      "to": "agentId",
+      "semantic": "What data flows between them",
+      "description": "Why this connection exists"
+    }
+  ]
+}
+
+Ensure proper positioning (x, y coordinates) for a left-to-right flow with proper spacing (400px horizontal, 200px vertical).`;
+
+    const responseText = await window.puter.ai.chat(prompt, { model: 'google/gemini-3.5-flash' });
+    
+    // Parse the response text to find the JSON block
+    let cleanedText = responseText.trim();
+    const jsonBlockMatch = cleanedText.match(/\{[\s\S]*\}/);
+    if (!jsonBlockMatch) {
+      throw new Error('Failed to parse workflow response from Puter');
+    }
+    
+    const workflowData = JSON.parse(jsonBlockMatch[0]);
+
+    // Generate initial prompt for agent helpers (mirroring the backend prompt generator)
+    const generateAgentPrompt = (agentDef, brief, inputContext) => {
+      const prompts = {
+        'story-intelligence': `As the Story Intelligence Core (The Brain), analyze the following manuscript/script context:\n\nBRIEF: ${brief}\n\nCONTEXT: ${inputContext}\n\nYour task:\n1. Parse the manuscript structure and identify narrative elements\n2. Learn the writing style, tone, and voice\n3. Track version history and changes\n4. Build global context awareness across all scenes and chapters\n\nProvide a structured analysis of the story's intelligence profile.`,
+        'knowledge-graph': `As the Story Knowledge Graph Agent (The Memory), build a comprehensive knowledge graph:\n\nBRIEF: ${brief}\n\nCONTEXT: ${inputContext}\n\nYour task:\n1. Extract and track all characters with their attributes and relationships\n2. Map all locations and their significance\n3. Catalog important objects and props\n4. Sequence events chronologically\n5. Identify and track plot threads\n6. Monitor entity state changes over time\n\nReturn a structured knowledge graph representation.`,
+        'temporal-reasoning': `As the Temporal & Causal Reasoning Agent (The Timeline Police), analyze temporal consistency:\n\nBRIEF: ${brief}\n\nCONTEXT: ${inputContext}\n\nYour task:\n1. Build a chronological timeline of all events\n2. Identify flashbacks and flash-forwards\n3. Validate cause-effect relationships\n4. Detect temporal paradoxes or inconsistencies\n5. Flag timeline conflicts\n\nReturn a timeline analysis with any issues found.`,
+        'continuity-validator': `As the Continuity & Intent Validator (The Editor), check for narrative consistency:\n\nBRIEF: ${brief}\n\nCONTEXT: ${inputContext}\n\nYour task:\n1. Detect contradictions in character behavior, settings, or facts\n2. Distinguish between errors and intentional narrative choices\n3. Classify issue severity (critical, major, minor)\n4. Identify plot holes\n5. Validate continuity across scenes\n\nReturn a continuity report with findings and recommendations.`,
+        'creative-coauthor': `As the Creative Co-Author Agent (The Muse), provide creative guidance:\n\nBRIEF: ${brief}\n\nCONTEXT: ${inputContext}\n\nYour task:\n1. Suggest scene improvements and alternatives\n2. Develop plot ideas and twists\n3. Enhance dialogue for authenticity\n4. Guide character arc development\n5. Reinforce thematic elements\n6. Offer creative alternatives\n\nProvide creative suggestions that enhance the narrative.`,
+        'intelligent-recall': `As the Intelligent Recall Agent (Ask Your Story), be ready to answer queries:\n\nBRIEF: ${brief}\n\nCONTEXT: ${inputContext}\n\nYour task:\n1. Process natural language queries about the story\n2. Look up character information on demand\n3. Search for plot-related events\n4. Cross-reference story elements\n5. Provide contextual answers\n\nPrepare to answer any questions about this story's elements.`,
+        'cinematic-teaser': `As the Cinematic Teaser Generator (The Mic-Drop), create compelling promotional content:\n\nBRIEF: ${brief}\n\nCONTEXT: ${inputContext}\n\nYour task:\n1. Extract the story's essence and hook\n2. Write a trailer script with dramatic beats\n3. Generate visual prompts for key moments\n4. Capture the mood and tone\n5. Identify the most impactful scenes\n\nCreate a teaser that captures the story's essence.`
+      };
+      return prompts[agentDef.id] || `As the ${agentDef.name}, perform your specialized task:\n\nBRIEF: ${brief}\n\nCONTEXT: ${inputContext}\n\nCapabilities: ${agentDef.capabilities.join(', ')}\n\nExecute your specialized function and provide structured results.`;
+    };
+
+    // Convert to ScriptWorkflow format
+    const nodes = workflowData.agents.map((agent, index) => {
+      const agentDef = AGENT_DEFINITIONS[agent.agentId];
+      const agentPrompt = generateAgentPrompt(agentDef, brief, inputContext);
+      
+      return {
+        id: `node-${index}`,
+        type: 'agent',
+        position: agent.position,
+        data: {
+          agentType: agent.agentId,
+          label: agentDef.name,
+          description: agentDef.description,
+          icon: agentDef.icon,
+          color: agentDef.color,
+          status: 'idle',
+          prompt: agentPrompt,
+          capabilities: agentDef.capabilities
+        }
+      };
+    });
+
+    const edges = workflowData.connections.map((conn, index) => {
+      const sourceIndex = workflowData.agents.findIndex(a => a.agentId === conn.from);
+      const targetIndex = workflowData.agents.findIndex(a => a.agentId === conn.to);
+      
+      return {
+        id: `edge-${index}`,
+        source: `node-${sourceIndex}`,
+        target: `node-${targetIndex}`,
+        label: conn.semantic,
+        data: {
+          semantic: conn.semantic,
+          description: conn.description
+        },
+        type: 'smoothstep',
+        animated: true,
+        style: { stroke: '#10B981', strokeWidth: 2 }
+      };
+    });
+
+    const truncatedDescription = brief.length > 1990 ? brief.substring(0, 1990) + '...' : brief;
+
+    return {
+      workflow: {
+        name: workflowData.workflowName,
+        description: truncatedDescription,
+        brief,
+        nodes,
+        edges,
+        status: 'draft',
+        progress: {
+          completedNodes: [],
+          totalNodes: nodes.length,
+          errors: []
+        }
+      },
+      reasoning: workflowData.reasoning
+    };
+  };
+
   const handleGenerateWorkflow = async () => {
     if (!ensureKey()) return;
 
@@ -232,16 +376,63 @@ export default function CreateWorkflowPage() {
         content: input.extractedText || input.base64Data
       }));
 
-      const response = await fetch('/api/scriptforge/workflows/generate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          brief,
-          inputs: processedInputs
-        })
-      });
+      const inputContext = processedInputs.length > 0 
+        ? processedInputs.map(input => `${input.type === 'text' ? 'Text' : 'File'}: ${input.fileName || ''} ${input.content ? `\nContent:\n${input.content}` : ''}`).join('\n')
+        : 'No additional inputs provided.';
+
+      let response;
+      const isPuterAvailable = typeof window !== 'undefined' && window.puter && window.puter.ai;
+
+      if (isPuterAvailable) {
+        try {
+          toast.loading('Generating workflow via Puter free Gemini API...', { id: 'generating-workflow' });
+          const clientWorkflowData = await generateWorkflowWithPuter(brief, inputContext);
+          toast.dismiss('generating-workflow');
+
+          // Send pre-generated workflow to save on server
+          response = await fetch('/api/scriptforge/workflows/generate', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              brief,
+              inputs: processedInputs,
+              preGeneratedWorkflow: {
+                ...clientWorkflowData.workflow,
+                inputs: processedInputs
+              },
+              reasoning: clientWorkflowData.reasoning
+            })
+          });
+        } catch (puterError) {
+          console.warn('Puter.js workflow generation failed, falling back to server:', puterError);
+          toast.dismiss('generating-workflow');
+          // Fall back to server API
+          response = await fetch('/api/scriptforge/workflows/generate', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              brief,
+              inputs: processedInputs
+            })
+          });
+        }
+      } else {
+        // Standard server generation
+        response = await fetch('/api/scriptforge/workflows/generate', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            brief,
+            inputs: processedInputs
+          })
+        });
+      }
 
       const data = await response.json();
 
@@ -252,6 +443,7 @@ export default function CreateWorkflowPage() {
         toast.error(data.error || 'Failed to generate workflow');
       }
     } catch (error) {
+      console.error('Workflow generation error:', error);
       toast.error('An error occurred');
     } finally {
       setLoading(false);

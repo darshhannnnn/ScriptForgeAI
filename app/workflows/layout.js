@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
+import Script from "next/script";
 import StaggeredMenu from "@/components/StaggeredMenu";
 import ApiKeyProvider from "@/components/ApiKeyProvider";
 
@@ -36,11 +37,17 @@ export default function WorkflowsLayout({ children }) {
 
   // If on workflow canvas, render only children without navbar
   if (isWorkflowCanvasPage) {
-    return <main className="h-screen w-screen overflow-hidden"><ApiKeyProvider>{children}</ApiKeyProvider></main>;
+    return (
+      <main className="h-screen w-screen overflow-hidden">
+        <Script src="https://js.puter.com/v2/" strategy="afterInteractive" />
+        <ApiKeyProvider>{children}</ApiKeyProvider>
+      </main>
+    );
   }
 
   return (
     <>
+      <Script src="https://js.puter.com/v2/" strategy="afterInteractive" />
       {/* Navbar */}
       <div className="fixed top-0 left-0 right-0 z-50 pointer-events-none">
         <div className="pointer-events-auto">
